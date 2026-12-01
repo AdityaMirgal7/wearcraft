@@ -5,6 +5,11 @@ require('dotenv').config();
 
 const app = express();
 
+// Connect to MongoDB
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('Connected to MongoDB'))
+  .catch((err) => console.error('MongoDB connection error:', err));
+
 // Middleware
 app.use(express.json({ 
   limit: '50mb',
@@ -28,11 +33,7 @@ const designRoutes = require('./routes/design');
 const adminRoutes = require('./routes/admin')
 const paymentRoutes = require('./routes/payment');
 const orderRoutes = require('./routes/order');
-
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('Connected to MongoDB'))
-  .catch((err) => console.error('MongoDB connection error:', err));
+const deliveryPartnerRoutes = require('./routes/deliveryPartner');
 
 // API Routes
 app.use('/api', userRoutes);
@@ -41,6 +42,7 @@ app.use('/api', designRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payment', paymentRoutes);
 app.use('/api/order', orderRoutes);
+app.use('/api/delivery-partner', deliveryPartnerRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
