@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { loadRazorpayScript } from '../utils/razorpay';;
+import { loadRazorpayScript } from '../utils/razorpay';
+import DesignPreviewCanvas from './DesignPreviewCanvas';
 import './BuyingPage.css';
 
 const BuyingPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const savedDesign = location.state?.savedDesign || null;
+  const designId = location.state?.designId || null;
+  const isCustomized = Boolean(location.state?.isCustomized || savedDesign);
   const product = location.state?.product || {
     name: 'Custom T-Shirt',
     price: 2499,
     image: 'https://images.unsplash.com/photo-1523199455310-87b16c0eed11?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NTR8fGNsb3RoaW5nfGVufDB8fDB8fHww',
     description: 'Custom T-Shirt with your design'
   };
+  const unitPrice = Number(product?.price) || 0;
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -39,13 +44,32 @@ const BuyingPage = () => {
     { id: 'razorpay', name: 'Credit/Debit Card (Razorpay)', icon: '💳', description: 'Pay securely online' }
   ];
 
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prevState => ({
+      ...prevState,
+      [name]: value
+    }));
+  };
+
+const handleSubmit = async (e) => {
+  e.preventDefault();
+
   const saveOrderToDB = async (paymentStatus = 'Pending') => {
-  try {
-    const response = await fetch('http://localhost:5000/api/orders/save', {
+    const response = await fetch('http://localhost:5000/api/order/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        product,
+        product: {
+          name: product?.name,
+          price: unitPrice,
+          image: product?.image,
+          backImage: product?.backImage || '',
+          description: product?.description || (isCustomized ? 'Customized item' : '')
+        },
+        isCustomized,
+        designId,
+        customDesign: savedDesign,
         quantity: formData.quantity,
         size: formData.size,
         totalPrice: total,
@@ -67,58 +91,8 @@ const BuyingPage = () => {
     });
 
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message);
-    console.log('Order saved:', data);
-  } catch (err) {
-    console.error('Failed to save order:', err.message);
-  }
-};
-
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prevState => ({
-      ...prevState,
-      [name]: value
-    }));
-  };
-
-const handleSubmit = async (e) => {
-  e.preventDefault();
-
-  const saveOrderToDB = async (paymentStatus = 'Pending') => {
-    try {
-      const response = await fetch('http://localhost:5000/api/order/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          product,
-          quantity: formData.quantity,
-          size: formData.size,
-          totalPrice: total,
-          deliveryMethod: formData.deliveryMethod,
-          deliveryPrice: shipping,
-          paymentMethod: formData.paymentMethod,
-          paymentStatus,
-          shippingDetails: {
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            address: formData.address,
-            city: formData.city,
-            state: formData.state,
-            pinCode: formData.pinCode,
-            email: formData.email,
-            phoneNumber: formData.phoneNumber
-          }
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message);
-      console.log('Order saved:', data);
-    } catch (err) {
-      console.error('Failed to save order:', err.message);
-    }
+    if (!response.ok) throw new Error(data.error || data.message || 'Failed to save order');
+    return data;
   };
 
   if (formData.paymentMethod === 'razorpay') {
@@ -133,7 +107,7 @@ const handleSubmit = async (e) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        amount: (product?.price * formData.quantity + selectedDelivery?.price) * 100,
+        amount: (unitPrice * formData.quantity + shipping) * 100,
         currency: 'INR',
         receipt: 'order_rcptid_' + Math.floor(Math.random() * 10000)
       })
@@ -155,10 +129,15 @@ const handleSubmit = async (e) => {
       description: 'Order Payment',
       image: 'https://yourlogo.com/logo.png', // optional
       order_id: data.id,
-      handler: async function (response) {
-        alert('Payment successful!');
-        await saveOrderToDB('Paid');
-        navigate('/');
+      handler: async function () {
+        try {
+          await saveOrderToDB('Paid');
+          alert('Payment successful!');
+          navigate('/');
+        } catch (err) {
+          console.error('Failed to save order:', err);
+          alert(err.message || 'Payment succeeded, but saving order failed.');
+        }
       },
       prefill: {
         name: `${formData.firstName} ${formData.lastName}`,
@@ -176,14 +155,19 @@ const handleSubmit = async (e) => {
     const paymentObject = new window.Razorpay(options);
     paymentObject.open();
   } else {
-    await saveOrderToDB('Pending');
-    alert('Order placed successfully with Cash on Delivery!');
-    navigate('/');
+    try {
+      await saveOrderToDB('Pending');
+      alert('Order placed successfully with Cash on Delivery!');
+      navigate('/');
+    } catch (err) {
+      console.error('Failed to save order:', err);
+      alert(err.message || 'Failed to place order. Please try again.');
+    }
   }
 };
 
 
-const subtotal = product?.price * formData.quantity;
+const subtotal = unitPrice * formData.quantity;
 const selectedDelivery = deliveryMethods.find(d => d.id === formData.deliveryMethod);
 const shipping = selectedDelivery ? selectedDelivery.price : 0;
 const total = subtotal + shipping;
@@ -197,9 +181,21 @@ const total = subtotal + shipping;
           <div className="order-summary">
             <h2>Order Details</h2>
             <div className="product-details">
-              <img src={product.image} alt={product.name} />
+              {isCustomized && savedDesign ? (
+                <DesignPreviewCanvas
+                  product={product}
+                  customDesign={savedDesign}
+                  size={125}
+                  showBackIfPresent={true}
+                />
+              ) : (
+                <img src={product.image} alt={product.name} />
+              )}
               <div className="product-info">
-                <h3>{product.name}</h3>
+                <h3>
+                  {product.name}
+                  {isCustomized && <span className="customized-badge">Customized</span>}
+                </h3>
                 <p>{product.description}</p>
                 <div className="product-variants">
                   <div className="variant-group">
@@ -237,7 +233,7 @@ const total = subtotal + shipping;
                     </div>
                   </div>
                 </div>
-                <p className="price">₹{product.price}</p>
+                <p className="price">₹{unitPrice}</p>
               </div>
             </div>
 

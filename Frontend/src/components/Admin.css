@@ -149,6 +149,7 @@ button.add-btn,
 .edit-btn,
 .delete-btn,
 .preview-btn,
+.assign-delivery-btn,
 .approve-btn,
 .cancel-btn,
 .confirm-delete-btn,
@@ -197,6 +198,20 @@ button.add-btn,
 }
 .preview-btn:hover {
   background-color: #3f6212;
+}
+
+.assign-delivery-btn {
+  background-color: #2563eb;
+  color: #fff;
+}
+.assign-delivery-btn:hover {
+  background-color: #1d4ed8;
+}
+.assign-delivery-btn.assigned {
+  background-color: #0f766e;
+}
+.assign-delivery-btn.assigned:hover {
+  background-color: #115e59;
 }
 
 .approve-btn {
@@ -318,4 +333,160 @@ button.add-btn,
   font-size: 24px;
   border: none;
   cursor: pointer;
+}
+
+/* Delivery Assignment */
+.delivery-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.delivery-status-badge.assigned {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.delivery-status-badge.unassigned {
+  background-color: rgba(156, 163, 175, 0.15);
+  color: #d1d5db;
+  border: 1px solid rgba(156, 163, 175, 0.3);
+}
+
+.preview-delivery-info {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #333;
+}
+
+.assign-order-summary {
+  background-color: #262626;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.assign-order-summary p {
+  margin: 4px 0;
+}
+
+.assign-delivery-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.assign-delivery-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.assign-delivery-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #d1d5db;
+}
+
+.assign-delivery-form input,
+.assign-delivery-form select,
+.assign-delivery-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  background-color: #2c2c2c;
+  color: #f9fafb;
+  border: 1px solid #404040;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.assign-delivery-form input:focus,
+.assign-delivery-form select:focus,
+.assign-delivery-form textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.assign-delivery-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.empty-partners-notice {
+  background-color: #262626;
+  border: 1px solid #404040;
+  border-radius: 8px;
+  padding: 16px;
+  color: #d1d5db;
+  font-size: 14px;
+}
+
+.error-message {
+  background-color: rgba(220, 38, 38, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.order-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.order-status-badge.status-pending {
+  background-color: rgba(156, 163, 175, 0.18);
+  color: #d1d5db;
+}
+
+.order-status-badge.status-assigned {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+.order-status-badge.status-picked-up {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+.order-status-badge.status-out-for-delivery {
+  background-color: rgba(168, 85, 247, 0.2);
+  color: #d8b4fe;
+}
+
+.order-status-badge.status-delivered {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.order-status-badge.status-failed,
+.order-status-badge.status-cancelled {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+.order-type-badge.customized {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.4);
 }

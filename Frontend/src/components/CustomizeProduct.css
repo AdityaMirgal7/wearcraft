@@ -834,3 +834,22 @@ img,
   background-color: #ccc;
   cursor: not-allowed;
 }
+
+.buy-customized-btn {
+  width: 100%;
+  padding: 1rem;
+  margin-top: 10px;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.buy-customized-btn:hover {
+  background-color: #1d4ed8;
+}

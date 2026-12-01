@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { getAuthState, clearAuthState } from '../utils/auth';
 import './Navbar.css';
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => getAuthState().isAuthenticated);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    setIsLoggedIn(getAuthState().isAuthenticated);
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -43,9 +48,10 @@ const Navbar = () => {
   };
 
   const handleLogout = () => {
+    clearAuthState();
     setIsLoggedIn(false);
     setShowDropdown(false);
-    // Add any additional logout logic here
+    navigate('/');
   };
 
   const isActive = (path) => {
@@ -81,6 +87,12 @@ const Navbar = () => {
           className={`nav-link ${isActive('/admin') ? 'active' : ''}`}
         >
           Admin
+        </Link>
+        <Link 
+          to="/delivery-dashboard" 
+          className={`nav-link ${isActive('/delivery-dashboard') ? 'active' : ''}`}
+        >
+          Delivery
         </Link>
       </div>
       <div className="navbar-actions">

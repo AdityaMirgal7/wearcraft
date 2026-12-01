@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { getAuthState } from '../utils/auth';
 import './Signup.css';
 
 const Signup = () => {
@@ -18,8 +19,7 @@ const Signup = () => {
 
   useEffect(() => {
     // Redirect if already logged in
-    const user = JSON.parse(localStorage.getItem('user'));
-    if (user?.isLoggedIn) {
+    if (getAuthState().isAuthenticated) {
       navigate('/account');
     }
   }, [navigate]);

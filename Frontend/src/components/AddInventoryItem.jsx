@@ -280,7 +280,7 @@ const AddInventoryItem = () => {
             <div className="image-upload-grid">
               {/* Main Image Upload */}
               <div className="form-group">
-                <label>Main Image</label>
+                <label>Front side</label>
                 <div className="image-upload-container">
                   <div className="image-preview">
                     {imagePreview.main ? (
@@ -316,7 +316,7 @@ const AddInventoryItem = () => {
 
               {/* Back Image Upload */}
               <div className="form-group">
-                <label>Back Image</label>
+                <label>Back side</label>
                 <div className="image-upload-container">
                   <div className="image-preview">
                     {imagePreview.back ? (

@@ -5,8 +5,12 @@ import './CustomizeProduct.css';
 const CustomizeProduct = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const initialDesign = location.state?.savedDesign;
   const [textInput, setTextInput] = useState('');
-  const [textElements, setTextElements] = useState({ front: [], back: [] });
+  const [textElements, setTextElements] = useState(() => ({
+    front: initialDesign?.front?.texts || [],
+    back: initialDesign?.back?.texts || []
+  }));
   const [selectedFont, setSelectedFont] = useState('Montserrat');
   const [textColor, setTextColor] = useState('#000000');
   const [textSize, setTextSize] = useState(24);
@@ -18,11 +22,26 @@ const CustomizeProduct = () => {
     outline: false
   });
   const [textRotation, setTextRotation] = useState(0);
-  const [customImage, setCustomImage] = useState({ front: null, back: null });
-  const [imagePosition, setImagePosition] = useState({ front: { x: 50, y: 50 }, back: { x: 50, y: 50 } });
-  const [imageScale, setImageScale] = useState({ front: 100, back: 100 });
-  const [imageRotation, setImageRotation] = useState({ front: 0, back: 0 });
-  const [imageOpacity, setImageOpacity] = useState({ front: 100, back: 100 });
+  const [customImage, setCustomImage] = useState(() => ({
+    front: initialDesign?.front?.image || null,
+    back: initialDesign?.back?.image || null
+  }));
+  const [imagePosition, setImagePosition] = useState(() => ({
+    front: initialDesign?.front?.position || { x: 50, y: 50 },
+    back: initialDesign?.back?.position || { x: 50, y: 50 }
+  }));
+  const [imageScale, setImageScale] = useState(() => ({
+    front: initialDesign?.front?.scale ?? 100,
+    back: initialDesign?.back?.scale ?? 100
+  }));
+  const [imageRotation, setImageRotation] = useState(() => ({
+    front: initialDesign?.front?.rotation ?? 0,
+    back: initialDesign?.back?.rotation ?? 0
+  }));
+  const [imageOpacity, setImageOpacity] = useState(() => ({
+    front: initialDesign?.front?.opacity ?? 100,
+    back: initialDesign?.back?.opacity ?? 100
+  }));
   const [activeElement, setActiveElement] = useState(null);
   const [activeElementType, setActiveElementType] = useState(null);
   const [currentSide, setCurrentSide] = useState('front');
@@ -243,6 +262,36 @@ const CustomizeProduct = () => {
     updateActiveElement();
   }, [selectedFont, textColor, textSize, textStyle, textRotation]);
 
+  const buildDesignPayload = async () => {
+    const compressedFrontImage = customImage.front ? await compressImage(customImage.front) : null;
+    const compressedBackImage = customImage.back ? await compressImage(customImage.back) : null;
+
+    return {
+      front: {
+        texts: textElements.front,
+        image: compressedFrontImage,
+        scale: Number(imageScale.front),
+        rotation: Number(imageRotation.front),
+        position: {
+          x: Number(imagePosition.front.x),
+          y: Number(imagePosition.front.y)
+        },
+        opacity: Number(imageOpacity.front)
+      },
+      back: {
+        texts: textElements.back,
+        image: compressedBackImage,
+        scale: Number(imageScale.back),
+        rotation: Number(imageRotation.back),
+        position: {
+          x: Number(imagePosition.back.x),
+          y: Number(imagePosition.back.y)
+        },
+        opacity: Number(imageOpacity.back)
+      }
+    };
+  };
+
   const handleSave = async () => {
     const user = JSON.parse(localStorage.getItem("user"));
     const token = localStorage.getItem("token");
@@ -253,36 +302,10 @@ const CustomizeProduct = () => {
     }
 
     try {
-      // Compress images before sending
-      const compressedFrontImage = customImage.front ? await compressImage(customImage.front) : null;
-      const compressedBackImage = customImage.back ? await compressImage(customImage.back) : null;
-
+      const design = await buildDesignPayload();
       const designData = {
         productId: product._id,
-        design: {
-          front: {
-            texts: textElements.front,
-            image: compressedFrontImage,
-            scale: Number(imageScale.front),
-            rotation: Number(imageRotation.front),
-            position: {
-              x: Number(imagePosition.front.x),
-              y: Number(imagePosition.front.y)
-            },
-            opacity: Number(imageOpacity.front)
-          },
-          back: {
-            texts: textElements.back,
-            image: compressedBackImage,
-            scale: Number(imageScale.back),
-            rotation: Number(imageRotation.back),
-            position: {
-              x: Number(imagePosition.back.x),
-              y: Number(imagePosition.back.y)
-            },
-            opacity: Number(imageOpacity.back)
-          },
-        },
+        design,
         timestamp: new Date().toISOString(),
       };
 
@@ -300,12 +323,28 @@ const CustomizeProduct = () => {
         throw new Error(errorData.message || 'Failed to save design');
       }
 
-      const data = await response.json();
+      await response.json();
       alert('Design saved successfully!');
       navigate('/products');
     } catch (error) {
       console.error('Error saving design:', error);
       alert(error.message || 'Error saving design. Please try again.');
+    }
+  };
+
+  const handleBuyCustomized = async () => {
+    try {
+      const design = await buildDesignPayload();
+      navigate('/buy', {
+        state: {
+          product,
+          savedDesign: design,
+          isCustomized: true
+        }
+      });
+    } catch (error) {
+      console.error('Error preparing customized purchase:', error);
+      alert('Could not prepare customized item for checkout. Please try again.');
     }
   };
 
@@ -692,6 +731,10 @@ const CustomizeProduct = () => {
 
           <button onClick={handleSave} className="save-design-btn">
             Save Design
+          </button>
+
+          <button onClick={handleBuyCustomized} className="buy-customized-btn">
+            Buy Customized Item
           </button>
         </div>
       </div>

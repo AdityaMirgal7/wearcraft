@@ -1,6 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import DesignPreviewCanvas from './DesignPreviewCanvas';
 import './Admin.css';
+
+const INITIAL_DELIVERY_ASSIGNMENT_FORM = {
+  deliveryPartnerId: '',
+  trackingId: '',
+  deliveryNotes: ''
+};
+
+const INITIAL_PARTNER_FORM = {
+  fullName: '',
+  email: '',
+  phone: '',
+  password: '',
+  vehicleDetails: ''
+};
+
+const formatOrderStatusClass = (status) => {
+  if (!status) return 'pending';
+  return status.toLowerCase().replace(/\s+/g, '-');
+};
 
 const Admin = () => {
   const [activePanel, setActivePanel] = useState('users');
@@ -8,8 +28,12 @@ const Admin = () => {
   const [admins, setAdmins] = useState([]);
   const [inventory, setInventory] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [deliveryPartners, setDeliveryPartners] = useState([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [inventoryError, setInventoryError] = useState(null);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState(null);
+  const [partnersError, setPartnersError] = useState(null);
   const [designs, setDesigns] = useState([]);
   const [selectedDesign, setSelectedDesign] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -17,13 +41,30 @@ const Admin = () => {
   const [designToDelete, setDesignToDelete] = useState(null);
   const [showOrderPreview, setShowOrderPreview] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [showAssignDelivery, setShowAssignDelivery] = useState(false);
+  const [orderToAssign, setOrderToAssign] = useState(null);
+  const [deliveryForm, setDeliveryForm] = useState(INITIAL_DELIVERY_ASSIGNMENT_FORM);
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
+  const [assignError, setAssignError] = useState('');
+  const [showAddPartnerModal, setShowAddPartnerModal] = useState(false);
+  const [partnerForm, setPartnerForm] = useState(INITIAL_PARTNER_FORM);
+  const [partnerSubmitting, setPartnerSubmitting] = useState(false);
+  const [partnerError, setPartnerError] = useState('');
 
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     localStorage.removeItem('adminToken');
     navigate('/admin-login');
-  };
+  }, [navigate]);
+
+  const handleAuthError = useCallback((response) => {
+    if (response.status === 401 || response.status === 403) {
+      handleLogout();
+      return true;
+    }
+    return false;
+  }, [handleLogout]);
 
   const handleAddItem = () => {
     navigate('/admin/add-inventory');
@@ -54,6 +95,8 @@ const Admin = () => {
           }
         });
 
+        if (handleAuthError(response)) return;
+
         if (!response.ok) {
           throw new Error('Failed to delete item');
         }
@@ -62,20 +105,22 @@ const Admin = () => {
         fetchInventory();
       } catch (err) {
         console.error('Error deleting item:', err);
-        setError('Failed to delete item. Please try again.');
+        setInventoryError('Failed to delete item. Please try again.');
       }
     }
   };
 
-  const fetchInventory = async () => {
-    setLoading(true);
-    setError(null);
+  const fetchInventory = useCallback(async () => {
+    setInventoryLoading(true);
+    setInventoryError(null);
     try {
       const response = await fetch('http://localhost:5000/api/inventory', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
         }
       });
+
+      if (handleAuthError(response)) return;
 
       if (!response.ok) {
         throw new Error('Failed to fetch inventory');
@@ -85,47 +130,73 @@ const Admin = () => {
       setInventory(data);
     } catch (err) {
       console.error('Error fetching inventory:', err);
-      setError('Failed to load inventory. Please try again.');
+      setInventoryError('Failed to load inventory. Please try again.');
     } finally {
-      setLoading(false);
+      setInventoryLoading(false);
     }
-  };
+  }, [handleAuthError]);
 
 
-  const fetchOrders = async () => {
-  setLoading(true);
-  setError(null);
+  const fetchOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    setOrdersError(null);
 
-  try {
-    const response = await fetch('http://localhost:5000/api/order/all', {
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
-        'Content-Type': 'application/json'
+    try {
+      const response = await fetch('http://localhost:5000/api/order/all', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (handleAuthError(response)) return;
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch orders');
       }
-    });
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch orders');
+      const data = await response.json();
+      setOrders(data);
+    } catch (err) {
+      console.error('Error fetching orders:', err);
+      setOrdersError('Failed to load orders. Please try again.');
+    } finally {
+      setOrdersLoading(false);
     }
+  }, [handleAuthError]);
 
-    const data = await response.json();
-    setOrders(data);
-  } catch (err) {
-    console.error('Error fetching orders:', err);
-    setError('Failed to load orders. Please try again.');
-  } finally {
-    setLoading(false);
-  }
-};
 
+  const fetchDeliveryPartners = useCallback(async () => {
+    setPartnersError(null);
+    try {
+      const response = await fetch('http://localhost:5000/api/delivery-partner/all', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        }
+      });
+
+      if (handleAuthError(response)) return;
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch delivery partners');
+      }
+
+      const data = await response.json();
+      setDeliveryPartners(data);
+    } catch (err) {
+      console.error('Error fetching delivery partners:', err);
+      setPartnersError('Failed to load delivery partners. Please try again.');
+    }
+  }, [handleAuthError]);
 
   useEffect(() => {
     fetchInventory();
-  }, []);
+  }, [fetchInventory]);
 
   useEffect(() => {
-  fetchOrders();
-  }, []);
+    fetchOrders();
+    fetchDeliveryPartners();
+  }, [fetchOrders, fetchDeliveryPartners]);
 
   useEffect(() => {
     fetch('http://localhost:5000/api/users')
@@ -151,6 +222,7 @@ const Admin = () => {
           'Authorization': `Bearer ${token}`
         }
       });
+      if (handleAuthError(response)) return;
       if (!response.ok) throw new Error('Failed to fetch admins');
       const data = await response.json();
       setAdmins(data);
@@ -160,7 +232,7 @@ const Admin = () => {
   };
 
   fetchAdmins();
-}, []);
+}, [handleAuthError]);
 
   const fetchDesigns = async () => {
   const adminToken = localStorage.getItem('adminToken');
@@ -243,6 +315,192 @@ const formatPaymentStatus = (status) => {
   return capitalizeFirst(status);
 };
 
+  const handleOpenAssignDelivery = (order) => {
+    const existingPartnerId = order.assignedDeliveryPartner?._id || '';
+    setOrderToAssign(order);
+    setAssignError('');
+    setDeliveryForm({
+      deliveryPartnerId: existingPartnerId,
+      trackingId: order.trackingId || '',
+      deliveryNotes: order.deliveryNotes || ''
+    });
+    setShowAssignDelivery(true);
+  };
+
+  const handleCloseAssignDelivery = () => {
+    setShowAssignDelivery(false);
+    setOrderToAssign(null);
+    setDeliveryForm(INITIAL_DELIVERY_ASSIGNMENT_FORM);
+    setAssignError('');
+  };
+
+  const handleDeliveryInputChange = (e) => {
+    const { name, value } = e.target;
+    setDeliveryForm((prev) => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleAssignDeliverySubmit = async (e) => {
+    e.preventDefault();
+    if (!orderToAssign || !deliveryForm.deliveryPartnerId) {
+      setAssignError('Please select a delivery partner.');
+      return;
+    }
+
+    setAssignSubmitting(true);
+    setAssignError('');
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/order/${orderToAssign._id}/assign-delivery`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+          },
+          body: JSON.stringify({
+            deliveryPartnerId: deliveryForm.deliveryPartnerId,
+            trackingId: deliveryForm.trackingId.trim(),
+            deliveryNotes: deliveryForm.deliveryNotes.trim()
+          })
+        }
+      );
+
+      if (handleAuthError(response)) return;
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || 'Failed to assign delivery partner');
+      }
+
+      setOrders((prev) =>
+        prev.map((order) => (order._id === result.order._id ? result.order : order))
+      );
+      if (selectedOrder && selectedOrder._id === result.order._id) {
+        setSelectedOrder(result.order);
+      }
+
+      handleCloseAssignDelivery();
+    } catch (err) {
+      console.error('Error assigning delivery partner:', err);
+      setAssignError(err.message || 'Failed to assign delivery partner');
+    } finally {
+      setAssignSubmitting(false);
+    }
+  };
+
+  const handlePartnerInputChange = (e) => {
+    const { name, value } = e.target;
+    setPartnerForm((prev) => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleOpenAddPartner = () => {
+    setPartnerForm(INITIAL_PARTNER_FORM);
+    setPartnerError('');
+    setShowAddPartnerModal(true);
+  };
+
+  const handleCloseAddPartner = () => {
+    setShowAddPartnerModal(false);
+    setPartnerForm(INITIAL_PARTNER_FORM);
+    setPartnerError('');
+  };
+
+  const handleCreateDeliveryPartner = async (e) => {
+    e.preventDefault();
+    setPartnerSubmitting(true);
+    setPartnerError('');
+
+    try {
+      const response = await fetch('http://localhost:5000/api/delivery-partner', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        },
+        body: JSON.stringify(partnerForm)
+      });
+
+      if (handleAuthError(response)) return;
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || 'Failed to add delivery partner');
+      }
+
+      setDeliveryPartners((prev) => [result.partner, ...prev]);
+      handleCloseAddPartner();
+    } catch (err) {
+      console.error('Error creating delivery partner:', err);
+      setPartnerError(err.message || 'Failed to add delivery partner');
+    } finally {
+      setPartnerSubmitting(false);
+    }
+  };
+
+  const handleTogglePartnerStatus = async (partnerId) => {
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/delivery-partner/${partnerId}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+          }
+        }
+      );
+
+      if (handleAuthError(response)) return;
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || 'Failed to update status');
+      }
+
+      setDeliveryPartners((prev) =>
+        prev.map((partner) => (partner._id === partnerId ? result.partner : partner))
+      );
+    } catch (err) {
+      console.error('Error updating partner status:', err);
+      alert(err.message || 'Failed to update partner status');
+    }
+  };
+
+  const handleDeletePartner = async (partnerId) => {
+    if (!window.confirm('Are you sure you want to delete this delivery partner?')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:5000/api/delivery-partner/${partnerId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        }
+      });
+
+      if (handleAuthError(response)) return;
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || 'Failed to delete delivery partner');
+      }
+
+      setDeliveryPartners((prev) => prev.filter((partner) => partner._id !== partnerId));
+      fetchOrders();
+    } catch (err) {
+      console.error('Error deleting delivery partner:', err);
+      alert(err.message || 'Failed to delete delivery partner');
+    }
+  };
+
 
 
   // Sample data - In a real application, this would come from an API
@@ -317,6 +575,12 @@ const formatPaymentStatus = (status) => {
               onClick={() => setActivePanel('orders')}
             >
               Order Management
+            </button>
+            <button 
+              className={activePanel === 'deliveryPartners' ? 'active' : ''} 
+              onClick={() => setActivePanel('deliveryPartners')}
+            >
+              Delivery Partners
             </button>
             <button 
               className={activePanel === 'designs' ? 'active' : ''} 
@@ -398,8 +662,8 @@ const formatPaymentStatus = (status) => {
                 <h2>Inventory Management</h2>
                 <button className="add-btn" onClick={handleAddItem}>Add New Item</button>
               </div>
-              {error && <div className="error-message">{error}</div>}
-              {loading ? (
+              {inventoryError && <div className="error-message">{inventoryError}</div>}
+              {inventoryLoading ? (
                 <div className="loading">Loading inventory...</div>
               ) : (
                 <div className="table-container">
@@ -446,8 +710,8 @@ const formatPaymentStatus = (status) => {
     <div className="panel-header">
       <h2>Order Management</h2>
     </div>
-    {error && <div className="error-message">{error}</div>}
-    {loading ? (
+    {ordersError && <div className="error-message">{ordersError}</div>}
+    {ordersLoading ? (
       <div className="loading">Loading orders...</div>
     ) : (
       <div className="table-container">
@@ -474,11 +738,16 @@ const formatPaymentStatus = (status) => {
               <th>Payment Method</th>
               <th>Payment Status</th>
               <th>Order Date</th>
+              <th>Order Status</th>
+              <th>Delivery Partner</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {orders.map((order, index) => (
+            {orders.map((order, index) => {
+              const assignedPartner = order.assignedDeliveryPartner;
+              const orderStatus = order.orderStatus || 'Pending';
+              return (
               <tr key={order._id}>
                 <td>{index + 1}</td>
                 <td>{order.shippingDetails.firstName} {order.shippingDetails.lastName}</td>
@@ -488,17 +757,31 @@ const formatPaymentStatus = (status) => {
                 <td>{order.shippingDetails.city}</td>
                 <td>{order.shippingDetails.state}</td>
                 <td>{order.shippingDetails.pinCode}</td>
-                <td>{order.product.name}</td>
+                <td>
+                  {order.product.name}
+                  {order.isCustomized && (
+                    <span className="order-type-badge customized">Customized</span>
+                  )}
+                </td>
                 <td>₹{order.product.price}</td>
                 <td>{order.quantity}</td>
                 <td>{order.size}</td>
                 <td>{order.product.description}</td>
                 <td>
-                  <img
-                    src={order.product.image}
-                    alt={order.product.name}
-                    style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '4px' }}
-                  />
+                  {order.isCustomized && order.customDesign ? (
+                    <DesignPreviewCanvas
+                      product={order.product}
+                      customDesign={order.customDesign}
+                      size={50}
+                      showBackIfPresent={false}
+                    />
+                  ) : (
+                    <img
+                      src={order.product.image}
+                      alt={order.product.name}
+                      style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '4px' }}
+                    />
+                  )}
                 </td>
                 <td>{capitalizeFirst(order.deliveryMethod)}</td>
                 <td>₹{order.deliveryPrice}</td>
@@ -511,18 +794,41 @@ const formatPaymentStatus = (status) => {
                 </td>
                 <td>{new Date(order.createdAt).toLocaleString()}</td>
                 <td>
-                <button
-                   className="preview-btn"
-                   onClick={() => {
-                   setSelectedOrder(order);
-                   setShowOrderPreview(true);
-                  }}
-                >
-                Preview
-                </button>
-                </td>     
+                  <span className={`order-status-badge status-${formatOrderStatusClass(orderStatus)}`}>
+                    {orderStatus}
+                  </span>
+                </td>
+                <td>
+                  {assignedPartner ? (
+                    <span className="delivery-status-badge assigned">
+                      {assignedPartner.fullName} ({assignedPartner.phone})
+                    </span>
+                  ) : (
+                    <span className="delivery-status-badge unassigned">Unassigned</span>
+                  )}
+                </td>
+                <td>
+                  <div className="action-buttons">
+                    <button
+                      className="preview-btn"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setShowOrderPreview(true);
+                      }}
+                    >
+                      Preview
+                    </button>
+                    <button
+                      className={`assign-delivery-btn ${assignedPartner ? 'assigned' : ''}`}
+                      onClick={() => handleOpenAssignDelivery(order)}
+                    >
+                      {assignedPartner ? 'Reassign Delivery' : 'Assign Delivery'}
+                    </button>
+                  </div>
+                </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -542,7 +848,12 @@ const formatPaymentStatus = (status) => {
         <p><strong>Email:</strong> {selectedOrder.shippingDetails.email}</p>
         <p><strong>Phone:</strong> {selectedOrder.shippingDetails.phoneNumber}</p>
         <p><strong>Address:</strong> {selectedOrder.shippingDetails.address}, {selectedOrder.shippingDetails.city}, {selectedOrder.shippingDetails.state} - {selectedOrder.shippingDetails.pinCode}</p>
-        <p><strong>Product:</strong> {selectedOrder.product.name}</p>
+        <p>
+          <strong>Product:</strong> {selectedOrder.product.name}
+          {selectedOrder.isCustomized && (
+            <span className="order-type-badge customized">Customized</span>
+          )}
+        </p>
         <p><strong>Description:</strong> {selectedOrder.product.description}</p>
         <p><strong>Quantity:</strong> {selectedOrder.quantity}</p>
         <p><strong>Size:</strong> {selectedOrder.size}</p>
@@ -550,12 +861,146 @@ const formatPaymentStatus = (status) => {
         <p><strong>Total Price:</strong> ₹{selectedOrder.totalPrice}</p>
         <p><strong>Payment Method:</strong> {formatPaymentMethod(selectedOrder.paymentMethod)}</p>
         <p><strong>Payment Status:</strong> {formatPaymentStatus(selectedOrder.paymentStatus)}</p>
+        <p><strong>Order Status:</strong> {selectedOrder.orderStatus || 'Pending'}</p>
         <p><strong>Order Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
-        <img
-          src={selectedOrder.product.image}
-          alt="Product"
-          style={{ marginTop: '10px', width: '100px', height: '100px', objectFit: 'cover', borderRadius: '4px' }}
-        />
+        {selectedOrder.assignedDeliveryPartner ? (
+          <div className="preview-delivery-info">
+            <p><strong>Assigned Delivery Partner:</strong> {selectedOrder.assignedDeliveryPartner.fullName}</p>
+            <p><strong>Partner Phone:</strong> {selectedOrder.assignedDeliveryPartner.phone}</p>
+            <p><strong>Partner Email:</strong> {selectedOrder.assignedDeliveryPartner.email}</p>
+            {selectedOrder.assignedDeliveryPartner.vehicleDetails && (
+              <p><strong>Vehicle:</strong> {selectedOrder.assignedDeliveryPartner.vehicleDetails}</p>
+            )}
+            {selectedOrder.trackingId && (
+              <p><strong>Tracking ID:</strong> {selectedOrder.trackingId}</p>
+            )}
+            {selectedOrder.deliveryNotes && (
+              <p><strong>Delivery Notes:</strong> {selectedOrder.deliveryNotes}</p>
+            )}
+            {selectedOrder.assignedAt && (
+              <p><strong>Assigned At:</strong> {new Date(selectedOrder.assignedAt).toLocaleString()}</p>
+            )}
+            {selectedOrder.deliveredAt && (
+              <p><strong>Delivered At:</strong> {new Date(selectedOrder.deliveredAt).toLocaleString()}</p>
+            )}
+          </div>
+        ) : (
+          <p><strong>Delivery Partner:</strong> Unassigned</p>
+        )}
+        {selectedOrder.isCustomized && selectedOrder.customDesign ? (
+          <div style={{ marginTop: '12px' }}>
+            <p><strong>Customized Design Preview:</strong></p>
+            <DesignPreviewCanvas
+              product={selectedOrder.product}
+              customDesign={selectedOrder.customDesign}
+              size={140}
+              showBackIfPresent={true}
+            />
+          </div>
+        ) : (
+          <img
+            src={selectedOrder.product.image}
+            alt="Product"
+            style={{ marginTop: '10px', width: '100px', height: '100px', objectFit: 'cover', borderRadius: '4px' }}
+          />
+        )}
+      </div>
+    </div>
+  </div>
+)}
+
+{showAssignDelivery && orderToAssign && (
+  <div className="preview-modal">
+    <div className="preview-content assign-delivery-modal">
+      <div className="preview-header">
+        <h3>Assign Delivery Partner</h3>
+        <button className="close-btn" onClick={handleCloseAssignDelivery}>×</button>
+      </div>
+      <div className="preview-body">
+        <div className="assign-order-summary">
+          <p><strong>Customer:</strong> {orderToAssign.shippingDetails.firstName} {orderToAssign.shippingDetails.lastName}</p>
+          <p><strong>Product:</strong> {orderToAssign.product.name} (Qty: {orderToAssign.quantity})</p>
+          <p><strong>Address:</strong> {orderToAssign.shippingDetails.address}, {orderToAssign.shippingDetails.city}, {orderToAssign.shippingDetails.state} - {orderToAssign.shippingDetails.pinCode}</p>
+        </div>
+        {assignError && <div className="error-message">{assignError}</div>}
+        {deliveryPartners.filter((partner) => partner.isActive).length === 0 ? (
+          <div className="empty-partners-notice">
+            <p>No active delivery partners found in the database. Add a delivery partner first to assign this order.</p>
+            <div className="assign-delivery-actions">
+              <button type="button" className="cancel-btn" onClick={handleCloseAssignDelivery}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="add-btn"
+                onClick={() => {
+                  handleCloseAssignDelivery();
+                  setActivePanel('deliveryPartners');
+                  handleOpenAddPartner();
+                }}
+              >
+                Add Delivery Partner
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form className="assign-delivery-form" onSubmit={handleAssignDeliverySubmit}>
+            <div className="form-group">
+              <label htmlFor="deliveryPartnerId">Select Delivery Partner *</label>
+              <select
+                id="deliveryPartnerId"
+                name="deliveryPartnerId"
+                value={deliveryForm.deliveryPartnerId}
+                onChange={handleDeliveryInputChange}
+                required
+              >
+                <option value="">-- Choose a Delivery Partner --</option>
+                {deliveryPartners
+                  .filter((partner) => partner.isActive)
+                  .map((partner) => (
+                    <option key={partner._id} value={partner._id}>
+                      {partner.fullName} — {partner.phone}
+                      {partner.vehicleDetails ? ` (${partner.vehicleDetails})` : ''}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="trackingId">Tracking ID</label>
+              <input
+                id="trackingId"
+                name="trackingId"
+                type="text"
+                value={deliveryForm.trackingId}
+                onChange={handleDeliveryInputChange}
+                placeholder="e.g. TRK123456789"
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="deliveryNotes">Delivery Notes</label>
+              <textarea
+                id="deliveryNotes"
+                name="deliveryNotes"
+                rows="3"
+                value={deliveryForm.deliveryNotes}
+                onChange={handleDeliveryInputChange}
+                placeholder="Optional instructions or dispatch details"
+              />
+            </div>
+            <div className="assign-delivery-actions">
+              <button type="button" className="cancel-btn" onClick={handleCloseAssignDelivery}>
+                Cancel
+              </button>
+              <button type="submit" className="assign-delivery-btn" disabled={assignSubmitting}>
+                {assignSubmitting
+                  ? 'Assigning...'
+                  : orderToAssign.assignedDeliveryPartner
+                    ? 'Save Assignment'
+                    : 'Assign Delivery'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   </div>
@@ -783,6 +1228,157 @@ const formatPaymentStatus = (status) => {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activePanel === 'deliveryPartners' && (
+            <div className="panel-section">
+              <div className="panel-header">
+                <h2>Delivery Partners</h2>
+                <button className="add-btn" onClick={handleOpenAddPartner}>
+                  Add Delivery Partner
+                </button>
+              </div>
+              {partnersError && <div className="error-message">{partnersError}</div>}
+              <div className="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Full Name</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>Vehicle / Area</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deliveryPartners.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" style={{ textAlign: 'center', color: '#9ca3af' }}>
+                          No delivery partners added yet. Click &quot;Add Delivery Partner&quot; to create one.
+                        </td>
+                      </tr>
+                    ) : (
+                      deliveryPartners.map((partner, index) => (
+                        <tr key={partner._id}>
+                          <td>#{index + 1}</td>
+                          <td>{partner.fullName}</td>
+                          <td>{partner.email}</td>
+                          <td>{partner.phone}</td>
+                          <td>{partner.vehicleDetails || '—'}</td>
+                          <td>
+                            <span className={`delivery-status-badge ${partner.isActive ? 'assigned' : 'unassigned'}`}>
+                              {partner.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="action-buttons">
+                              <button
+                                className="edit-btn"
+                                onClick={() => handleTogglePartnerStatus(partner._id)}
+                              >
+                                {partner.isActive ? 'Deactivate' : 'Activate'}
+                              </button>
+                              <button
+                                className="delete-btn"
+                                onClick={() => handleDeletePartner(partner._id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {showAddPartnerModal && (
+            <div className="preview-modal">
+              <div className="preview-content assign-delivery-modal">
+                <div className="preview-header">
+                  <h3>Add Delivery Partner</h3>
+                  <button className="close-btn" onClick={handleCloseAddPartner}>×</button>
+                </div>
+                <div className="preview-body">
+                  {partnerError && <div className="error-message">{partnerError}</div>}
+                  <form className="assign-delivery-form" onSubmit={handleCreateDeliveryPartner}>
+                    <div className="form-group">
+                      <label htmlFor="partnerFullName">Full Name *</label>
+                      <input
+                        id="partnerFullName"
+                        name="fullName"
+                        type="text"
+                        value={partnerForm.fullName}
+                        onChange={handlePartnerInputChange}
+                        placeholder="e.g. Rahul Sharma"
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="partnerEmail">Email *</label>
+                      <input
+                        id="partnerEmail"
+                        name="email"
+                        type="email"
+                        value={partnerForm.email}
+                        onChange={handlePartnerInputChange}
+                        placeholder="e.g. rahul.delivery@example.com"
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="partnerPhone">Phone Number *</label>
+                      <input
+                        id="partnerPhone"
+                        name="phone"
+                        type="tel"
+                        value={partnerForm.phone}
+                        onChange={handlePartnerInputChange}
+                        placeholder="e.g. +91 98765 43210"
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="partnerPassword">Login Password *</label>
+                      <input
+                        id="partnerPassword"
+                        name="password"
+                        type="password"
+                        value={partnerForm.password}
+                        onChange={handlePartnerInputChange}
+                        placeholder="Create password for delivery partner login"
+                        minLength={6}
+                        required
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="partnerVehicle">Vehicle / Service Area</label>
+                      <input
+                        id="partnerVehicle"
+                        name="vehicleDetails"
+                        type="text"
+                        value={partnerForm.vehicleDetails}
+                        onChange={handlePartnerInputChange}
+                        placeholder="e.g. Bike - MH12AB1234 / Pune Central"
+                      />
+                    </div>
+                    <div className="assign-delivery-actions">
+                      <button type="button" className="cancel-btn" onClick={handleCloseAddPartner}>
+                        Cancel
+                      </button>
+                      <button type="submit" className="add-btn" disabled={partnerSubmitting}>
+                        {partnerSubmitting ? 'Adding...' : 'Add Partner'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               </div>
             </div>
           )}

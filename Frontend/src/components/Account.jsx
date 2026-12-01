@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getAuthState, clearAuthState } from '../utils/auth';
+import DesignPreviewCanvas from './DesignPreviewCanvas';
 import './Account.css';
 
 const Account = () => {
@@ -23,10 +25,10 @@ const Account = () => {
   useEffect(() => {
     const fetchUserData = async () => {
       try {
-        const user = JSON.parse(localStorage.getItem('user'));
-        const token = localStorage.getItem('token');
+        const { user, token, isAuthenticated } = getAuthState();
 
-        if (!user?.isLoggedIn || !token) {
+        if (!isAuthenticated) {
+          clearAuthState();
           navigate('/login');
           return;
         }
@@ -44,6 +46,12 @@ const Account = () => {
             headers: { 'Authorization': `Bearer ${token}` }
           })
         ]);
+
+        if ([userRes, designsRes, ordersRes].some(res => res.status === 401 || res.status === 404)) {
+          clearAuthState();
+          navigate('/login');
+          return;
+        }
 
         if (!userRes.ok || !designsRes.ok || !ordersRes.ok) {
           throw new Error('Failed to fetch user or order data');
@@ -71,8 +79,7 @@ const Account = () => {
   }, [navigate]);
 
   const handleLogout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
+    clearAuthState();
     navigate('/');
   };
 
@@ -91,7 +98,18 @@ const Account = () => {
   };
 
   if (loading) return <div className="account-page"><div className="loading">Loading...</div></div>;
-  if (error) return <div className="account-page"><div className="error-message">{error}</div></div>;
+  if (error) {
+    return (
+      <div className="account-page">
+        <div className="error-message">
+          <p>{error}</p>
+          <button onClick={handleLogout} className="logout-button" style={{ marginTop: '1rem' }}>
+            Logout &amp; Return
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="account-page">
@@ -139,12 +157,28 @@ const Account = () => {
                       <span className="order-date">{new Date(order.createdAt).toLocaleDateString()}</span>
                     </div>
                     <div className="order-details">
-                      <p><strong>Product:</strong> {order.product.name}</p>
+                      <p>
+                        <strong>Product:</strong> {order.product.name}
+                        {order.isCustomized && (
+                          <span style={{
+                            marginLeft: '8px',
+                            padding: '2px 8px',
+                            fontSize: '12px',
+                            borderRadius: '999px',
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            color: '#93c5fd',
+                            border: '1px solid rgba(59, 130, 246, 0.4)'
+                          }}>
+                            Customized
+                          </span>
+                        )}
+                      </p>
                       <p><strong>Quantity:</strong> {order.quantity}</p>
                       <p><strong>Size:</strong> {order.size}</p>
                       <p><strong>Total:</strong> ₹{order.totalPrice}</p>
                       <p><strong>Payment Status:</strong> {capitalizeFirst(order.paymentStatus)}</p>
                       <p><strong>Payment Method:</strong> {formatPaymentMethod(order.paymentMethod)}</p>
+                      <p><strong>Order Status:</strong> {order.orderStatus || 'Pending'}</p>
                     </div>
                     <button className="preview-btn" onClick={() => {setSelectedOrder(order); setShowOrderPreview(true);}}>
                       Preview
@@ -177,14 +211,34 @@ const Account = () => {
                   <p><strong>Total Price:</strong> ₹{selectedOrder.totalPrice}</p>
                   <p><strong>Payment Method:</strong> {formatPaymentMethod(selectedOrder.paymentMethod)}</p>
                   <p><strong>Payment Status:</strong> {capitalizeFirst(selectedOrder.paymentStatus)}</p>
+                  <p><strong>Order Status:</strong> {selectedOrder.orderStatus || 'Pending'}</p>
+                  {selectedOrder.assignedDeliveryPartner && (
+                    <p>
+                      <strong>Delivery Partner:</strong> {selectedOrder.assignedDeliveryPartner.fullName} (
+                      {selectedOrder.assignedDeliveryPartner.phone})
+                    </p>
+                  )}
+                  {selectedOrder.trackingId && (
+                    <p><strong>Tracking ID:</strong> {selectedOrder.trackingId}</p>
+                  )}
                   <p><strong>Order Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
-                  {selectedOrder.product?.image && (
+                  {selectedOrder.isCustomized && selectedOrder.customDesign ? (
+                    <div style={{ marginTop: '12px' }}>
+                      <p><strong>Customized Design Preview:</strong></p>
+                      <DesignPreviewCanvas
+                        product={selectedOrder.product}
+                        customDesign={selectedOrder.customDesign}
+                        size={140}
+                        showBackIfPresent={true}
+                      />
+                    </div>
+                  ) : selectedOrder.product?.image ? (
                     <img 
                       src={selectedOrder.product.image} 
                       alt="Product" 
                       style={{ marginTop: '10px', width: '100px', height: '100px', objectFit: 'cover', borderRadius: '4px' }}
                     />
-                  )}
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -197,61 +251,49 @@ const Account = () => {
                 userData.savedDesigns.map((design) => (
                   <div key={design._id} className="design-card">
                     <div className="design-preview-container" style={{ position: 'relative', width: '200px', height: '200px' }}>
-                      <img
-                        src={design.productId?.image}
-                        alt="Product"
-                        style={{ width: '100%', height: '100%' }}
+                      <DesignPreviewCanvas
+                        product={design.productId}
+                        customDesign={design.design}
+                        size={200}
+                        showBackIfPresent={false}
                       />
-                      {design.design.front?.image && (
-                        <img
-                          src={design.design.front.image}
-                          alt="Custom"
-                          style={{
-                            position: 'absolute',
-                            left: `${design.design.front.position?.x || 50}%`,
-                            top: `${design.design.front.position?.y || 50}%`,
-                            transform: `translate(-50%, -50%) rotate(${design.design.front.rotation || 0}deg)`,
- "width": `${design.design.front.scale || 100}%`,
-                            opacity: (design.design.front.opacity || 100) / 100,
-                            pointerEvents: 'none'
-                          }}
-                        />
-                      )}
-                      {design.design.front?.texts?.map((text, index) => (
-                        <div
-                          key={index}
-                          style={{
-                            position: 'absolute',
-                            left: `${text.position?.x || 50}%`,
-                            top: `${text.position?.y || 50}%`,
-                            transform: `translate(-50%, -50%) rotate(${text.rotation || 0}deg)`,
-                            color: text.color || 'white',
-                            fontSize: `${text.size || 16}px`,
-                            fontFamily: text.font || 'Arial',
-                            fontWeight: text.style?.bold ? 'bold' : 'normal',
-                            fontStyle: text.style?.italic ? 'italic' : 'normal',
-                            textDecoration: text.style?.underline ? 'underline' : 'none',
-                            textShadow: text.style?.shadow ? '2px 2px 4px rgba(0,0,0,0.3)' : 'none',
-                            WebkitTextStroke: text.style?.outline ? '1px black' : 'none',
-                            whiteSpace: 'nowrap',
-                            pointerEvents: 'none'
-                          }}
-                        >
-                          {text.text}
-                        </div>
-                      ))}
                     </div>
                     <div className="design-info">
                       <h3>{design.productId?.name || 'Custom Design'}</h3>
+                      {design.productId?.price != null && (
+                        <p>Price: ₹{design.productId.price}</p>
+                      )}
                       <p>Created by: {design.user?.fullName || design.userInfo?.fullName || 'User'}</p>
                       <p>Email: {design.user?.email || design.userInfo?.email || 'N/A'}</p>
                       <p>Date: {new Date(design.timestamp).toLocaleDateString()}</p>
                     </div>
                     <div className="design-actions">
-                      <button className="buy-now-btn" onClick={() => navigate('/buy', { state: { product: design.productId, savedDesign: design.design } })}>
+                      <button
+                        className="buy-now-btn"
+                        onClick={() =>
+                          navigate('/buy', {
+                            state: {
+                              product: design.productId,
+                              savedDesign: design.design,
+                              designId: design._id,
+                              isCustomized: true
+                            }
+                          })
+                        }
+                      >
                         Buy Now
                       </button>
-                      <button className="edit-btn" onClick={() => navigate('/customize', { state: { product: design.productId, savedDesign: design.design } })}>
+                      <button
+                        className="edit-btn"
+                        onClick={() =>
+                          navigate('/customize', {
+                            state: {
+                              product: design.productId,
+                              savedDesign: design.design
+                            }
+                          })
+                        }
+                      >
                         Edit
                       </button>
                     </div>

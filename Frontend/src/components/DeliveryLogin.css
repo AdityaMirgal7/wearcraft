@@ -1,0 +1,129 @@
+.delivery-login-container {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: url('https://images.unsplash.com/photo-1523199455310-87b16c0eed11?w=1200') center/cover fixed;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  padding: 20px;
+  position: relative;
+}
+
+.delivery-login-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  z-index: 0;
+}
+
+.delivery-login-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 430px;
+  background-color: rgba(24, 24, 27, 0.96);
+  border: 1px solid #333;
+  padding: 36px 30px;
+  border-radius: 12px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
+  color: #f9fafb;
+}
+
+.delivery-login-header h2 {
+  font-size: 26px;
+  color: #ffffff;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.delivery-login-subtitle {
+  font-size: 14px;
+  color: #d1d5db;
+  text-align: center;
+  margin-bottom: 24px;
+  line-height: 1.5;
+}
+
+.delivery-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.delivery-login-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.delivery-login-form label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+
+.delivery-login-form input {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 15px;
+  color: #f9fafb;
+  background-color: #27272a;
+  border: 1px solid #3f3f46;
+  border-radius: 6px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease;
+}
+
+.delivery-login-form input:focus {
+  border-color: #3b82f6;
+}
+
+.delivery-login-error {
+  background-color: rgba(220, 38, 38, 0.18);
+  border: 1px solid rgba(220, 38, 38, 0.5);
+  color: #fca5a5;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.delivery-login-btn {
+  width: 100%;
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.delivery-login-btn:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.delivery-login-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.delivery-login-footer {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.back-home-link {
+  background: none;
+  border: none;
+  color: #93c5fd;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.back-home-link:hover {
+  text-decoration: underline;
+}

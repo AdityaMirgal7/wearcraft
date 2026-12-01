@@ -1,11 +1,9 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
+import { getAuthState } from '../utils/auth';
 
 function UserProtectedRoute({ children }) {
-  const user = JSON.parse(localStorage.getItem('user'));
-  const isAuthenticated = user?.isLoggedIn;
-
-  if (!isAuthenticated) {
+  if (!getAuthState().isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
